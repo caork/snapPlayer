@@ -72,8 +72,14 @@ object VideoGeometry {
     fun glRotationDegrees(androidRotation: Int): Int = -normalizeRotation(androidRotation)
 
     /**
-     * Returns (sx, sy) for the letterbox uniform: video aspect vs window
-     * aspect. One axis is 1, the other is <= 1 unless the sizes are unknown.
+     * Returns (sx, sy) for the letterbox uniform so the video is aspect-fit
+     * inside the window. The quad (full-viewport, ±1 in clip space) is scaled
+     * by (sx, sy); in pixels it becomes (sx*windowWidth, sy*windowHeight), so
+     * the binding axis keeps scale 1 and the other shrinks:
+     * - video wider than window  (videoAspect > windowAspect): width binds,
+     *   sx = 1, sy = windowAspect / videoAspect  → wide letterbox.
+     * - video taller than window (videoAspect < windowAspect): height binds,
+     *   sx = videoAspect / windowAspect, sy = 1  → tall letterbox.
      */
     fun fitScale(
         videoAspect: Float,
@@ -83,9 +89,9 @@ object VideoGeometry {
         if (videoAspect <= 0f || windowWidth <= 0 || windowHeight <= 0) return 1f to 1f
         val windowAspect = windowWidth.toFloat() / windowHeight.toFloat()
         return if (videoAspect > windowAspect) {
-            (windowAspect / videoAspect) to 1f
+            1f to (windowAspect / videoAspect)
         } else {
-            1f to (videoAspect / windowAspect)
+            (videoAspect / windowAspect) to 1f
         }
     }
 }

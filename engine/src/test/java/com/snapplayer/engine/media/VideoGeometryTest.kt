@@ -1,6 +1,7 @@
 package com.snapplayer.engine.media
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class VideoGeometryTest {
@@ -47,10 +48,18 @@ class VideoGeometryTest {
 
     @Test
     fun `fit scale letterboxes the right axis`() {
-        // 16:9 video into a 9:16 window → width is the constraint.
+        // 16:9 landscape video into a 9:16 portrait window: the video is
+        // wider than the window, so width binds (sx = 1) and height shrinks.
+        // The displayed quad is 1080 x 607 (a wide rectangle), not a tall sliver.
         val (sx, sy) = VideoGeometry.fitScale(16f / 9f, 1080, 1920)
-        assertEquals(1f, sy, 1e-6f)
-        assertEquals((9f / 16f) / (16f / 9f), sx, 1e-6f)
+        assertEquals(1f, sx, 1e-6f)
+        assertEquals((9f / 16f) / (16f / 9f), sy, 1e-6f)
+
+        // 9:16 portrait video into a 16:9 landscape window: the video is
+        // taller than the window, so height binds (sy = 1) and width shrinks.
+        val (sxP, syP) = VideoGeometry.fitScale(9f / 16f, 1920, 1080)
+        assertEquals((9f / 16f) / (16f / 9f), sxP, 1e-6f)
+        assertEquals(1f, syP, 1e-6f)
 
         // 16:9 video into a 16:9 window → both 1.
         val (sx2, sy2) = VideoGeometry.fitScale(16f / 9f, 1920, 1080)
@@ -61,6 +70,20 @@ class VideoGeometryTest {
         val (sx3, sy3) = VideoGeometry.fitScale(16f / 9f, 0, 0)
         assertEquals(1f, sx3, 1e-6f)
         assertEquals(1f, sy3, 1e-6f)
+    }
+
+    @Test
+    fun `fit scale keeps video aspect in pixels`() {
+        // 1280x720 video (aspect 1.778) into a 1440x3168 portrait window:
+        // quad pixels = (sx*1440, sy*3168) must keep the 1.778 aspect and fit.
+        val (sx, sy) = VideoGeometry.fitScale(1280f / 720f, 1440, 3168)
+        val wPx = sx * 1440f
+        val hPx = sy * 3168f
+        assertEquals(1280f / 720f, wPx / hPx, 1e-4f)
+        // width binds → fills window width exactly.
+        assertEquals(1440f, wPx, 1e-3f)
+        // height is the letterboxed (smaller) dimension.
+        assertTrue(hPx < 3168f)
     }
 
     @Test
