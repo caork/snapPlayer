@@ -203,7 +203,6 @@ class PlaybackSession internal constructor(
             var heldVideoIndex = -1
             var heldVideoPts = 0L
             var lastPresentedPtsUs = 0L
-            var audioNeedsConfigure = false
             var clockConfigured = false
             val renderEarlyUs = 40_000L
 
