@@ -203,6 +203,7 @@ class PlaybackSession internal constructor(
             var heldVideoIndex = -1
             var heldVideoPts = 0L
             var lastPresentedPtsUs = 0L
+            var framesRendered = 0
             var clockConfigured = false
             val renderEarlyUs = 40_000L
 
@@ -343,12 +344,24 @@ class PlaybackSession internal constructor(
                                 SystemClock.elapsedRealtimeNanos()
                             },
                         )
-                        window.swapBuffers()
+                        val swapped = window.swapBuffers()
+                        framesRendered++
+                        if (framesRendered == 1) {
+                            ScLog.i(
+                                "first frame rendered into ${window.width}x${window.height} " +
+                                    "swap=$swapped",
+                            )
+                        } else if (framesRendered % 300 == 0) {
+                            ScLog.i("rendered $framesRendered frames (swap=$swapped)")
+                        }
                     }
 
                     // ---- EOS bookkeeping ----
                     val videoDone = videoEosQueued && videoEosDrained
-                    val audioDone = audioEosQueued && audioEosDrained
+                    // Without an audio track (no container audio, or no
+                    // hardware audio decoder), the video alone ends the file.
+                    val audioTrackAbsent = ac == null || audioCandidate == null
+                    val audioDone = if (audioTrackAbsent) true else audioEosQueued && audioEosDrained
                     if (videoDone && audioDone) {
                         emit(PlaybackState.Ended, currentPositionUs)
                         break
@@ -443,6 +456,11 @@ class PlaybackSession internal constructor(
                     val format = codec.outputFormat
                     if (sink.sampleRate == 0) {
                         sink.create(format)
+                        // The sink must be playing before any blocking write,
+                        // otherwise WRITE_BLOCKING fills the buffer and stalls
+                        // the whole worker loop. Play it immediately; the
+                        // session clock gates the actual drain below.
+                        sink.play()
                         formatChanged()
                     }
                 }
