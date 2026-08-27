@@ -1,0 +1,1 @@
+# Keep MediaCodec / Surface / EGL references when minifying.
