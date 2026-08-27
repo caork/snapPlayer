@@ -26,9 +26,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -40,21 +37,25 @@ import com.snapplayer.engine.device.DeviceCapabilityReport
 @Composable
 fun HomeScreen(viewModel: PlaybackViewModel) {
     val ui by viewModel.uiState.collectAsState()
-    var playerOpen by remember { mutableStateOf(false) }
 
     val launcher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument(),
     ) { uri ->
         if (uri != null) {
             viewModel.open(uri)
-            playerOpen = true
         }
     }
 
-    if (playerOpen) {
+    // Player visibility is derived from the ViewModel state, not local UI
+    // state, so that BOTH the SAF picker and an external ACTION_VIEW /
+    // ACTION_SEND intent (which call viewModel.open() directly from
+    // MainActivity) switch to the player surface. With a local flag, an
+    // external intent set the container but never composed PlayerScreen, so
+    // the SurfaceView never attached and playback never started (black screen).
+    if (ui.container != null) {
         PlayerScreen(
             viewModel = viewModel,
-            onClose = { playerOpen = false },
+            onClose = { viewModel.close() },
         )
     } else {
         CapabilityScreen(

@@ -46,6 +46,10 @@ class VideoEngine(
             listener = listener,
         )
         session.start()
+        // Auto-play on open: without this the session sits in Paused and the
+        // decode/render loop (gated on !clock.isPaused) never runs, so opening
+        // a video via SAF or an incoming ACTION_VIEW intent shows a black screen.
+        session.play()
         return session
     }
 }

@@ -144,6 +144,13 @@ class PlaybackSession internal constructor(
             decoderSurface = Surface(surfaceTexture)
 
             // ---- video: hardware decoder into the SurfaceTexture ----
+            // Open the per-track extractor first so the codec is configured with
+            // the track's real MediaFormat, which carries the codec-specific data
+            // (CSD: SPS/PPS for AVC, VPS/SPS/PPS for HEVC, …). Configuring from a
+            // hand-built format with only mime/width/height omits CSD, so the
+            // decoder cannot parse any frame and emits only EOS → black screen.
+            videoExtractor = extractorFor(container.uri, container.videoTrackIndex)
+            val videoTrackFormat = videoExtractor.getTrackFormat(container.videoTrackIndex)
             val videoCandidate = selector.selectVideoDecoder(
                 mime = container.videoMime,
                 width = container.codedWidth,
@@ -151,7 +158,7 @@ class PlaybackSession internal constructor(
             )
             videoCodec = createConfiguredVideoDecoder(
                 candidate = videoCandidate,
-                mime = container.videoMime,
+                trackFormat = videoTrackFormat,
                 surface = decoderSurface,
             )
             videoCodec.start()
@@ -179,8 +186,7 @@ class PlaybackSession internal constructor(
                 }
             }
 
-            // ---- per-track extractors ----
-            videoExtractor = extractorFor(container.uri, container.videoTrackIndex)
+            // ---- per-track extractors (video extractor opened above for CSD) ----
             audioExtractor = if (audioCandidate != null && container.audioTrackIndex != null) {
                 extractorFor(container.uri, container.audioTrackIndex)
             } else {
@@ -396,18 +402,13 @@ class PlaybackSession internal constructor(
 
     private fun createConfiguredVideoDecoder(
         candidate: CodecCandidate,
-        mime: String,
+        trackFormat: MediaFormat,
         surface: Surface,
     ): MediaCodec {
         val codec = selector.createByName(candidate)
-        val format = MediaFormat()
-        format.setString(MediaFormat.KEY_MIME, mime)
-        format.setInteger(MediaFormat.KEY_WIDTH, container.codedWidth)
-        format.setInteger(MediaFormat.KEY_HEIGHT, container.codedHeight)
-        if (container.durationUs > 0) {
-            format.setLong(MediaFormat.KEY_DURATION, container.durationUs)
-        }
-        codec.configure(format, surface, null, 0)
+        // Configure with the extractor's track format so codec-specific data
+        // (CSD-0/CSD-1) is delivered to the decoder before the first sample.
+        codec.configure(trackFormat, surface, null, 0)
         return codec
     }
 

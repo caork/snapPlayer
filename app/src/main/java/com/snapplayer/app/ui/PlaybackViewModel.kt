@@ -1,6 +1,7 @@
 package com.snapplayer.app.ui
 
 import android.net.Uri
+import android.util.Log
 import android.view.Surface
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -81,6 +82,7 @@ class PlaybackViewModel(
     /** Called by the surface host when a display Surface becomes available. */
     fun attachSurface(surface: Surface) {
         attachedSurface = surface
+        Log.i("SnapPlayer", "surface attached; pendingContainer=${pendingContainer != null}")
         pendingContainer?.let { startSession(it, surface) }
     }
 
@@ -89,8 +91,24 @@ class PlaybackViewModel(
         releaseSession()
     }
 
+    /** Drop the current media and return to the picker / capability screen. */
+    fun close() {
+        sessionToken++
+        releaseSession()
+        attachedSurface = null
+        pendingContainer = null
+        _uiState.value = _uiState.value.copy(
+            container = null,
+            state = PlaybackState.Idle,
+            positionUs = 0L,
+            durationUs = 0L,
+            error = null,
+        )
+    }
+
     private fun startSession(container: MediaContainer, surface: Surface) {
         releaseSession()
+        Log.i("SnapPlayer", "startSession: ${container.videoMime} ${container.codedWidth}x${container.codedHeight}")
         try {
             val s = engine.play(
                 uri = container.uri,
